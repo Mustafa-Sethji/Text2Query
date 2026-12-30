@@ -1,0 +1,6 @@
+node_modules
+dist
+.venv
+.local
+package-lock.json
+evaluation/results.json

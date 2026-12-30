@@ -1,0 +1,1 @@
+ALTER TABLE saved_queries ADD FOREIGN KEY(userId) REFERENCES users(id) ON DELETE CASCADE, ADD FOREIGN KEY(schemaId) REFERENCES database_schemas(id) ON DELETE CASCADE;

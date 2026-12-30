@@ -1,0 +1,135 @@
+.account-link {
+  gap: 10px;
+  min-height: 44px;
+  color: var(--ink);
+}
+.account-link:hover {
+  text-decoration: none;
+  color: var(--accent);
+}
+.account-link .avatar {
+  display: grid;
+  place-items: center;
+}
+.jump {
+  justify-content: flex-start;
+  gap: 10px;
+  background: var(--soft);
+  color: var(--muted);
+  padding: 5px 7px 5px 12px;
+  min-height: 36px;
+  font-size: 0.84rem;
+}
+.jump kbd {
+  font: 600 0.76rem/1.7 var(--mono);
+  background: var(--bg);
+  color: var(--ink);
+  padding-inline: 6px;
+  margin-left: 22px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.jump-dialog .modal-top {
+  margin-bottom: 14px;
+}
+.jump-dialog .searchbox input {
+  font-size: 1rem;
+  min-height: 44px;
+}
+.jump-dialog .searchbox svg {
+  top: 14px;
+}
+.jump-results {
+  margin-top: 12px;
+  display: grid;
+  max-height: min(47dvh, 430px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+.jump-results h3 {
+  margin: 12px 0 5px;
+  font-size: 0.83rem;
+  border-top: 1px solid var(--line);
+  padding: 16px 10px 4px;
+  color: var(--muted);
+}
+.jump-results a {
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  gap: 12px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.jump-results .dbicon {
+  width: 20px;
+  height: 20px;
+  background: none;
+}
+.jump-results .dbicon svg.lucide {
+  width: 18px;
+  height: 18px;
+}
+.jump-results a > svg:last-child {
+  margin-left: auto;
+  opacity: 0;
+}
+.jump-results a:is(:hover, :focus-visible) {
+  background: var(--tint);
+  color: var(--accent);
+  text-decoration: none;
+}
+.jump-results a:is(:hover, :focus-visible) > svg:last-child {
+  opacity: 1;
+}
+.menu a:not(.brand) svg,
+.menu button svg {
+  transition: transform 0.22s var(--ease);
+}
+.menu a:not(.brand):hover svg,
+.menu button:hover svg {
+  transform: translateX(2px);
+}
+.drawer[open] {
+  animation: open-drawer 0.24s var(--ease);
+}
+@keyframes open-drawer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@media (max-width: 820px) {
+  .jump {
+    background: transparent;
+    border: 0;
+    color: var(--ink);
+    padding: 0;
+    justify-content: center;
+    width: 40px;
+    min-height: 44px;
+  }
+  .jump kbd {
+    display: none;
+  }
+  .top .row:last-child {
+    gap: 4px;
+  }
+  .account-link .avatar {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 420px) {
+  .top .row {
+    gap: 3px;
+  }
+  .top .row:last-child {
+    gap: 0;
+  }
+  .current-view {
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+}

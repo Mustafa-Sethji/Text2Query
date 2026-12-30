@@ -1,0 +1,29 @@
+{
+  "name": "text2query-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@monaco-editor/react": "^4.7.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^5.2.0",
+    "@xyflow/react": "^13.1.0",
+    "axios": "^1.23.0",
+    "framer-motion": "^15.0.3",
+    "lucide-react": "^1.97.0",
+    "monaco-editor": "^0.52.2",
+    "papaparse": "^5.7.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.180.0",
+    "vite": "^7.3.8"
+  }
+}

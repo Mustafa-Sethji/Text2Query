@@ -1,0 +1,27 @@
+{
+  "name": "text2query",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n web,api,ml \"npm run dev -w frontend\" \"npm run dev -w backend\" \".venv/bin/python -m uvicorn main:app --app-dir ml-service --port 8000\"",
+    "build": "npm run build -w frontend",
+    "setup": "npm run migrate -w backend && npm run seed -w backend",
+    "test": "npm test -w backend && .venv/bin/python -m pytest tests",
+    "db:local": "node database/local-mysql.js",
+    "db:stop": "node database/local-mysql.js stop",
+    "test:live": "node tests/integration.js && node tests/browser.js",
+    "evaluate": "node evaluation/run.js",
+    "test:accounts": "node tests/account-migration.js && node tests/accounts.js",
+    "test:ui": "node tests/ui.js"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "concurrently": "^10.1.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}
