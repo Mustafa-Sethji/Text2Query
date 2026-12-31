@@ -45,18 +45,21 @@ try {
       }
     }
     await apply("003_separate_logins.sql");
+    await apply("004_conversation_memory.sql");
     for (const [id, table] of [
       [1, "admins"],
       [2, "users"],
     ]) {
       const [rows] = await c.query(
-        "SELECT a.id,a.version,a.passwordHash=? AS preserved FROM ?? a JOIN database_schemas d ON a.id=d.ownerId JOIN recent_databases r ON r.userId=a.id JOIN saved_queries s ON s.userId=a.id JOIN query_history h ON h.userId=a.id",
+        "SELECT a.id,a.version,a.passwordHash=? AS preserved,r.conversationId,h.memoryKey FROM ?? a JOIN database_schemas d ON a.id=d.ownerId JOIN recent_databases r ON r.userId=a.id JOIN saved_queries s ON s.userId=a.id JOIN query_history h ON h.userId=a.id",
         [hash, table],
       );
       assert.equal(rows.length, 1);
       assert.equal(rows[0].id, id);
       assert.equal(rows[0].version, 4);
       assert.equal(Number(rows[0].preserved), 1);
+      assert.equal(rows[0].conversationId, null);
+      assert.equal(rows[0].memoryKey, null);
     }
     const [refs] = await c.query(
       "SELECT TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=? AND REFERENCED_TABLE_NAME='accounts'",

@@ -308,6 +308,7 @@ export function QuestionField({
   onChange,
   submit,
   disabled,
+  minLength = 2,
   maxLength = 2000,
   children,
   id = "question",
@@ -342,7 +343,7 @@ export function QuestionField({
               !e.nativeEvent.isComposing
             ) {
               e.preventDefault();
-              if (value.trim().length > 1) submit();
+              if (value.trim().length >= minLength) submit();
             }
           }}
           onChange={(e) => onChange(e.target.value)}

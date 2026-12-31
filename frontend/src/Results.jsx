@@ -31,7 +31,7 @@ export default function Results({ data }) {
   if (!data)
     return (
       <Empty icon={Table2} title="No results yet">
-        Choose Run query in Generated SQL to see rows here.
+        Choose Run query in the SQL editor or Run in chat to see rows here.
       </Empty>
     );
   const { columns, rows, duration, truncated } = data;

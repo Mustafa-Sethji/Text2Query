@@ -1,11 +1,19 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
-import { History, Saved, Metric, env, fail } from "./db.js";
+import { randomUUID } from "node:crypto";
+import { History, Saved, Metric, Recent, env, fail } from "./db.js";
+import {
+  activeKey,
+  chatMessage,
+  conversation,
+  memorySummary,
+  resultPreview,
+} from "./memory.js";
 import { access, catalog, loadTables } from "./schema.js";
 import { ml } from "./ml.js";
 import { execute, locked } from "./storage.js";
-const question = z.string().trim().min(2).max(2000);
+const question = z.string().trim().min(1).max(2000);
 const statement = z.string().trim().min(1).max(16000);
 const limit = rateLimit({
   limit: 20,
@@ -16,13 +24,21 @@ async function context(id, user) {
   const d = await access(id, user);
   const tables = await loadTables(d.id);
   if (!tables.length) fail("Create a table before asking a question.");
-  return { schemaId: d.id, tables };
+  return { schemaId: d.id, tables, revision: d.revision };
 }
-async function generate(input, text, user) {
+async function generate({ schemaId, tables, revision }, text, user) {
+  const { memoryKey, turns } = user
+    ? await conversation(user.id, schemaId, revision)
+    : { turns: [] };
   const start = Date.now();
   let r;
   try {
-    r = await ml("generate-sql", { ...input, question: text });
+    r = await ml("generate-sql", {
+      schemaId,
+      tables,
+      question: text,
+      history: turns,
+    });
   } catch (e) {
     r = {
       sql: "",
@@ -35,9 +51,10 @@ async function generate(input, text, user) {
   }
   const { model, status, sql, duration, attempts, ...details } = r;
   await Metric.create({ model, status, duration, attempts });
-  if (user)
-    await History.create({
-      schemaId: input.schemaId,
+  if (user) {
+    const row = await History.create({
+      schemaId,
+      memoryKey,
       userId: user.id,
       question: text,
       model,
@@ -46,13 +63,17 @@ async function generate(input, text, user) {
       duration,
       details,
     });
+    r.turn = chatMessage(row);
+    const current = await conversation(user.id, schemaId, revision);
+    r.memory = memorySummary(current.turns);
+  }
   return r;
 }
 export const preview = Router();
 preview.get("/", async (req, res) => res.json(await catalog()));
 const cache = new Map();
 preview.post("/", limit, async (req, res) => {
-  const text = question.max(400).parse(req.body.question);
+  const text = question.min(2).max(400).parse(req.body.question);
   const demo = (await catalog()).find((d) => d.id === req.body.schemaId);
   if (!demo) fail("Demo unavailable", 404);
   const input = await context(demo.id);
@@ -73,9 +94,19 @@ preview.post("/", limit, async (req, res) => {
   res.json(await generate(input, text));
 });
 const router = Router();
+router.post("/new-conversation", async (req, res) => {
+  const { id } = await access(req.body.schemaId, req.user);
+  await Recent.upsert({
+    userId: req.user.id,
+    schemaId: id,
+    conversationId: randomUUID(),
+  });
+  res.json({ memory: [], messages: [] });
+});
 router.post("/generate", limit, async (req, res) => {
   const input = await context(req.body.schemaId, req.user);
-  res.json(await generate(input, question.parse(req.body.question), req.user));
+  const text = question.parse(req.body.question);
+  res.json(await generate(input, text, req.user));
 });
 async function validate(req) {
   const input = await context(req.body.schemaId, req.user);
@@ -86,9 +117,44 @@ router.post("/execute", async (req, res) => {
   const d = await access(req.body.schemaId, req.user);
   const result = await locked(d.id, async () => {
     const current = await access(d.id, req.user);
-    const r = await validate(req);
+    const tables = await loadTables(current.id);
+    const r = await ml("validate-sql", {
+      schemaId: current.id,
+      tables,
+      sql: statement.parse(req.body.sql),
+    });
     if (r.status !== "valid") fail(r.message);
-    return { ...(await execute(current.physical, r.sql)), validation: r };
+    const userId = req.user.id,
+      schemaId = current.id;
+    const memoryKey = await activeKey(userId, schemaId, current.revision);
+    const turn = await History.findOne({
+      where: {
+        userId,
+        schemaId,
+        memoryKey,
+        status: "valid",
+        ...(req.body.turnId != null && {
+          id: z.number().int().positive().parse(req.body.turnId),
+        }),
+      },
+      order: [["id", "DESC"]],
+    });
+    const matches = turn && turn.sql === r.sql;
+    const { keys, ...data } = await execute(
+      current.physical,
+      r.sql,
+      matches ? { tables, projections: r.projections } : null,
+    );
+    if (matches) {
+      await turn.update({
+        details: { ...turn.details, preview: resultPreview(data), keys },
+      });
+    }
+    return {
+      ...data,
+      validation: r,
+      turn: matches ? chatMessage(turn) : undefined,
+    };
   });
   res.json(result);
 });
@@ -119,7 +185,13 @@ for (const [name, model] of [
     const ids = (await catalog(req.user)).map((d) => d.id);
     res.json(
       await model.findAll({
-        where: { userId: req.user.id, schemaId: ids },
+        attributes: { exclude: ["memoryKey"] },
+        where: {
+          userId: req.user.id,
+          schemaId: req.query.schemaId
+            ? ids.filter((id) => id === Number(req.query.schemaId))
+            : ids,
+        },
         order: [["id", "DESC"]],
       }),
     );

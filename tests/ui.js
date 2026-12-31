@@ -233,10 +233,27 @@ try {
     "List the names and cities of the first 5 patients ordered by patient id.";
   await el("#draft").fill(question);
   await click("Open playground");
+  await el(".workbench").waitFor();
+  const separator = page.getByRole("separator", { name: "Chat width" });
+  await separator.press("ArrowRight");
+  assert.equal(await separator.getAttribute("aria-valuenow"), "43");
+  await separator.press("Enter");
+  assert.equal(await separator.getAttribute("aria-valuenow"), "40");
+  const handle = page.getByRole("separator", { name: "Editor height" });
+  const box = await handle.boundingBox();
+  await page.mouse.move(box.x + 15, box.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 15, box.y + 42, { steps: 4 });
+  await page.mouse.up();
+  assert(Number(await handle.getAttribute("aria-valuenow")) > 53);
+  await handle.dblclick();
+  assert.equal(await handle.getAttribute("aria-valuenow"), "53");
+  await click("Database schema");
+  await click("Back to workspace");
   await el(".monaco-editor").first().waitFor();
   assert.equal(await el("#question").inputValue(), question);
   await click("Clear question");
-  assert(await button("Generate SQL").isDisabled());
+  assert(await button("Send").isDisabled());
   await review("workspace");
   for (const width of [320, 375, 768, 960, 1090, 1220, 1440]) {
     await size(width, 960);
@@ -245,7 +262,9 @@ try {
     const overflow = await page.evaluate(() =>
       [
         document.documentElement,
-        ...document.querySelectorAll(".tabs,.tools,.ask,.panes,.center"),
+        ...document.querySelectorAll(
+          ".pane-tabs,.editor-tools,.chat,.workbench,.query-area,.panel-head",
+        ),
       ]
         .filter((el) => el.scrollWidth > el.clientWidth + 1)
         .map((el) => [el.className, el.scrollWidth - el.clientWidth]),
@@ -255,9 +274,15 @@ try {
   }
   await label("Your question").fill("First line");
   await label("Your question").press("End");
-  await label("Your question").press("Enter");
+  await label("Your question").press("Shift+Enter");
   await page.keyboard.insertText("Second line");
   assert.equal(await el("#question").inputValue(), "First line\nSecond line");
+  await click("Clear question");
+  await el(".chat-starters button").first().click();
+  assert.equal(
+    await el("#question").inputValue(),
+    await el(".chat-starters button").first().innerText(),
+  );
   await click("Clear question");
   await label("Example questions").selectOption({ index: 1 });
   assert((await el("#question").inputValue()).length > 5);
@@ -265,46 +290,42 @@ try {
   const qrequest = page.waitForRequest("**/api/query/generate");
   await el("#question").press("Control+Enter");
   assert.equal((await qrequest).postDataJSON().question, question);
-  await waitForSQL();
+  await button("Validated").waitFor({ timeout: 130000 });
   await review("generated");
   await el("#question").fill("Count all patients");
   assert(await button("Run query").isDisabled());
   assert(await button("Save").isDisabled());
-  await click("Restore question");
-  assert.equal(await el("#question").inputValue(), question);
-  await click("Regenerate");
-  await waitForSQL();
-  await page.waitForFunction(
-    () =>
-      document.querySelector(".ask button.primary")?.textContent ===
-      "Regenerate",
-    null,
-    { timeout: 130000 },
-  );
+  await click("Clear draft");
+  assert.equal(await el("#question").inputValue(), "");
+  assert.equal(await el(".chat-question").count(), 1);
+  await el(".chat-sql summary").first().click();
+  await el(".chat-sql pre").first().waitFor();
+  await el(".chat-sql summary").first().click();
   await click("Save");
   await button("Saved").waitFor();
   await click("Run query");
   await el(".results tbody tr").first().waitFor();
   await review("patient-results", { capture: false });
-  await click("Generated SQL");
-  await click("Query explanation");
-  await el(".inspector").waitFor({ state: "detached" });
-  await click("Query explanation");
-  await click("Database explorer");
-  await el(".explorer").waitFor({ state: "detached" });
-  await click("Database explorer");
+  await click("Expand output");
+  assert(await el(".code-panel").isHidden());
+  await click("Restore editor");
+  await click("Tables");
+  await el(".explorer").waitFor();
   await label("Search tables").fill("doctor");
   assert.equal(await el(".table-group").count(), 1);
   await label("Search tables").clear();
   await el("details summary").nth(2).click();
   await click("Explanation");
-  await el(".center .explain").waitFor();
-  await click("Generated SQL");
+  await el(".output-panel .explain").waitFor();
+  await click("Results");
+  await click("Chat");
   await size(390, 844);
   await review("workspace-mobile");
-  await click("Database explorer");
-  await el("dialog .explorer").waitFor();
-  await el("dialog .table-group button").first().click();
+  await click("SQL");
+  await el(".monaco-editor").first().waitFor();
+  await click("Tables");
+  await el(".explorer").waitFor();
+  await el(".explorer .table-group button").first().click();
   await el("dialog table tbody tr").first().waitFor();
   await review("records-mobile", { capture: false });
   if (await button("Next").isVisible()) {
@@ -312,14 +333,15 @@ try {
     await click("Previous");
   }
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await click("Query explanation");
-  await el("dialog .explain").waitFor();
-  await click("Close");
+  await click("Results");
+  await click("Explanation");
+  await el(".explain").waitFor();
+  await click("Rows");
   await click("Switch to dark mode");
   await size(820, 1100);
   await review("workspace-tablet");
-  await click("Database Schema");
+  await click("Tables");
+  await click("Database schema");
   await el(".node").last().waitFor();
   for (const name of [
     "zoomout",
@@ -343,7 +365,8 @@ try {
   await click("Download .sql");
   assert.match((await download).suggestedFilename(), /\.sql$/);
   await click("Close");
-  await click("Generated SQL");
+  await click("Back to workspace");
+  await click("Chat");
   await click("Switch to light mode");
   await size(1440, 960);
   await replaceSQL(
@@ -370,23 +393,17 @@ try {
     if (mode !== "Table") await el(".recharts-surface").first().waitFor();
     if (mode === "Bar") await review("chart", { capture: false });
   }
-  await click("Generated SQL");
   await replaceSQL("SELECT * FROM Patients LIMIT 26");
-  await click("Run query");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await click("Next");
   await click("Previous");
-  await click("Generated SQL");
   await replaceSQL("SELECT unknown_column FROM Patients");
   await click("Validate");
-  await el('.center .error[role="alert"]').waitFor();
-  await nav("Query History");
-  await label("Search queries").fill("patients");
-  await label("Filter by database").selectOption({
-    label: "Healthcare Management",
-  });
-  await click("Copy SQL");
-  await click("Save query");
-  await page.getByText("Query saved").waitFor();
+  await el('.workbench .error[role="alert"]').waitFor();
+  await el(".chat-sql summary").first().click();
+  await click("Open in editor");
+  await click("Save");
+  await button("Saved").waitFor();
   await nav("Saved Queries");
   await el(".entry").first().waitFor();
   await review("saved", { capture: false });

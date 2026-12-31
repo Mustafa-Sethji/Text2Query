@@ -114,7 +114,7 @@ export const Demo = model("demo_datasets", {
 });
 export const Recent = model(
   "recent_databases",
-  { userId: I, schemaId: I },
+  { userId: I, schemaId: I, conversationId: T.CHAR(36) },
   { indexes: [{ unique: true, fields: ["userId", "schemaId"] }] },
 );
 const queryFields = {
@@ -127,7 +127,10 @@ const queryFields = {
   duration: I,
   details: J,
 };
-export const History = model("query_history", queryFields);
+export const History = model("query_history", {
+  ...queryFields,
+  memoryKey: S(50),
+});
 export const Saved = model("saved_queries", queryFields);
 export const Metric = model("model_metrics", {
   model: S,

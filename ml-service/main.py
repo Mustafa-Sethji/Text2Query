@@ -30,8 +30,27 @@ class Schema(BaseModel):
     tables: list[dict] = Field(min_length=1)
 
 
+class RecordKey(BaseModel):
+    table: str
+    column: str
+    value: str = Field(pattern=r"^[0-9]{1,20}$")
+
+
+class Answer(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    sql: str = Field(min_length=1, max_length=4000)
+    tables: list[str]
+    keys: list[RecordKey] = Field(default_factory=list)
+
+
+class Clarification(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    clarification: str = Field(max_length=4000)
+
+
 class Question(Schema):
-    question: str = Field(min_length=2, max_length=2000)
+    question: str = Field(min_length=1, max_length=2000)
+    history: list[Answer | Clarification] = Field(default_factory=list, max_length=3)
     mode: Literal["default", "none", "full", "retrieval", "corrected"] = "default"
 
 
@@ -62,7 +81,8 @@ def check(q: Statement):
 @app.post("/generate-sql")
 def generation(q: Question):
     try:
-        return generate(q.tables, q.question, q.mode)
+        history = [turn.model_dump() for turn in q.history]
+        return generate(q.tables, q.question, q.mode, history)
     except httpx.HTTPError:
         raise HTTPException(
             503, "Local Ollama unavailable. Check its address and installed model."

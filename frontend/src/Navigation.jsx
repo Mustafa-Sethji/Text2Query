@@ -1,23 +1,24 @@
-import { Fragment, Suspense, useEffect, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutGrid,
   Database,
   Library,
   Terminal,
-  History,
   Bookmark,
   Settings,
   PanelLeft,
   LogOut,
   Shield,
   Menu,
+  ArrowLeft,
 } from "lucide-react";
 import {
   api,
   useApp,
   useMedia,
   Brand,
+  DbIcon,
   Theme,
   Message,
   Loading,
@@ -31,7 +32,6 @@ import "./navigation.css";
 const links = [
   ["/home", LayoutGrid, "Overview"],
   ["/play", Terminal, "Query Playground"],
-  ["/history", History, "Query History"],
   ["/saved", Bookmark, "Saved Queries"],
   ["/demos", Library, "Demo Databases"],
   ["/mine", Database, "My Databases"],
@@ -42,6 +42,13 @@ export default function Shell() {
     loc = useLocation(),
     studio = loc.pathname.startsWith("/db/");
   const go = useNavigate();
+  const entryIndex = useRef(window.history.state?.idx ?? 0);
+  const database = studio && items?.find((d) => loc.pathname === "/db/" + d.id);
+  function back() {
+    // Only go back through entries visited in this signed-in shell.
+    if (window.history.state?.idx > entryIndex.current) go(-1);
+    else go(studio ? "/play" : "/home", { replace: true });
+  }
   const mobile = useMedia("(max-width:820px)"),
     tablet = useMedia("(max-width:1080px)");
   const [open, show] = useState(false),
@@ -131,7 +138,24 @@ export default function Shell() {
             >
               {mobile ? <Menu /> : <PanelLeft />}
             </button>
-            <span className="current-view">{title}</span>
+            {loc.pathname !== "/home" && (
+              <button
+                className="back-link"
+                onClick={back}
+                aria-label="Back"
+                title="Go back"
+              >
+                <ArrowLeft /> <span>Back</span>
+              </button>
+            )}
+            {database ? (
+              <h1 className="row current-database" title={database.name}>
+                <DbIcon slug={database.slug} />
+                <span>{database.name}</span>
+              </h1>
+            ) : (
+              <span className="current-view">{title}</span>
+            )}
           </div>
           <div className="row">
             <QuickJump pages={nav} databases={items} mobile={mobile} />

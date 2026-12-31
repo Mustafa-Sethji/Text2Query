@@ -133,3 +133,89 @@
     overflow-wrap: anywhere;
   }
 }
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 630;
+}
+.back-link:hover {
+  background: var(--soft);
+  text-decoration: none;
+}
+.top:has(.current-database) {
+  padding-inline: 16px;
+}
+.top .current-database {
+  font-size: 1.03rem;
+  color: var(--ink);
+  gap: 9px;
+}
+.current-database .dbicon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.current-database .dbicon svg.lucide {
+  width: 17px;
+  height: 17px;
+}
+.current-database > span:last-child,
+.current-view {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top > .row:last-child {
+  flex-shrink: 0;
+}
+@media (max-width: 820px) {
+  .top .back-link {
+    padding: 0;
+    width: 36px;
+    min-height: 38px;
+  }
+  .top .back-link span,
+  .current-database .dbicon {
+    display: none;
+  }
+  .top .current-database {
+    font-size: 0.94rem;
+  }
+}
+@media (max-width: 530px) {
+  .top > .row > small {
+    display: none;
+  }
+  .top .current-database {
+    font-size: 0.87rem;
+  }
+  .auth .back-link {
+    font-size: 0.8rem;
+    padding-inline: 5px;
+    border: 0;
+  }
+}
+@media (max-width: 360px) {
+  .auth > section > .row .brand {
+    font-size: 0;
+  }
+  .auth > section > .row .brand img {
+    width: 36px;
+  }
+}
+.top .back-link,
+.top [aria-label="Toggle sidebar"] {
+  flex: none;
+}
+@media (max-width: 820px) {
+  .top .current-database {
+    margin-left: 4px;
+  }
+}

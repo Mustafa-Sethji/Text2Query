@@ -66,6 +66,7 @@ try {
   const { id } = await a("POST", "/databases", { name: randomUUID() }, 201);
   const path = "/databases/" + id;
   await b("GET", path, undefined, 404);
+  await b("POST", "/query/new-conversation", { schemaId: id }, 404);
   await b("PUT", path + "/schema", { tables: [], revision: 0 }, 404);
   await b(
     "POST",
@@ -153,13 +154,64 @@ try {
     question: "List all product names and prices.",
   });
   assert.equal(r.status, "valid", r.message);
+  const shop = { schemaId: demos[0].id };
+  const shopPath = "/databases/" + shop.schemaId;
+  assert.deepEqual(r.memory, [
+    { question: "List all product names and prices." },
+  ]);
+  assert.deepEqual((await a("GET", shopPath)).memory, r.memory);
+  assert.deepEqual((await b("GET", shopPath)).memory, []);
+  assert.deepEqual((await a("GET", "/databases/" + demos[1].id)).memory, []);
   assert(
     (await a("POST", "/query/execute", { schemaId: demos[0].id, sql: r.sql }))
       .rows.length,
   );
+  const followUp = await a("POST", "/query/generate", {
+    ...shop,
+    question: "Now show just the two most expensive ones, highest price first.",
+  });
+  assert.equal(followUp.status, "valid", followUp.message);
+  assert.equal(followUp.memory.length, 2);
+  const run = async (sql) =>
+    (await a("POST", "/query/execute", { ...shop, sql })).rows;
+  assert.deepEqual(
+    await run(followUp.sql),
+    await run("SELECT name, price FROM Products ORDER BY price DESC LIMIT 2"),
+  );
+  await a("POST", "/query/new-conversation", shop);
+  assert.deepEqual((await a("GET", shopPath)).memory, []);
   const history = await a("GET", "/query/history");
+  assert.equal(history.length, 2);
   assert.equal(history[0].model, r.model);
   await a("DELETE", "/query/history/" + history[0].id);
+  // A sort or limit must keep the filter from the preceding exchange.
+  const questions = [
+    "List all customer names and their cities.",
+    "Only those in Mumbai.",
+    "Sort them alphabetically by name.",
+    "Now only show the first two.",
+  ];
+  let last;
+  for (const [i, question] of questions.entries()) {
+    last = await a("POST", "/query/generate", { ...shop, question });
+    assert.equal(last.status, "valid", last.message);
+    assert.deepEqual(
+      last.memory.map((turn) => turn.question),
+      questions.slice(0, i + 1).slice(-3),
+    );
+  }
+  assert.deepEqual(
+    await run(last.sql),
+    await run(
+      "SELECT name, city FROM Customers WHERE city = 'Mumbai' ORDER BY name LIMIT 2",
+    ),
+  );
+  const [latest] = await a("GET", "/query/history");
+  await a("DELETE", "/query/history/" + latest.id);
+  assert.deepEqual(
+    (await a("GET", shopPath)).memory.map((turn) => turn.question),
+    questions.slice(0, 3),
+  );
   fixture = await createTestAdmin();
   {
     await admin("POST", "/auth/login", {

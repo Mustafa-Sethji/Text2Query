@@ -102,11 +102,13 @@ On [Log in](http://localhost:5173/login), choose **User** for your personal work
 
 ## Workspace tips
 
-- Open a demo, expand tables in the explorer, and use the rows icon to preview data. Choose a suggested question, generate SQL, inspect its explanation, and run it separately. Editing the SQL clears the validation state. Run and Save both revalidate it.
-- Create a database. In **Database Schema**, add an Authors table with an integer primary key and a name. Add Books with its own primary key and an integer author_id. Choose **Relationship** to link Books.author_id to Authors.id, or drag the source column's right handle to the target's left handle. Select one-to-one for a unique source. Many-to-many creates a junction table with a composite primary key.
+- Use the [workspace controls](../README.md#find-your-way-around) to switch between chat and tables, resize the editor and expand results. **Back to workspace** closes the schema diagram while keeping the draft open.
+
+- Open a demo, choose **Tables**, expand a table, and use the rows icon to preview data. Choose a suggested question, generate SQL, inspect its explanation, and run it separately. Editing the SQL clears the validation state. Run and Save both revalidate it.
+- Create a database. In **Schema**, add an Authors table with an integer primary key and a name. Add Books with its own primary key and an integer author_id. Choose **Relationship** to link Books.author_id to Authors.id, or drag the source column's right handle to the target's left handle. Select one-to-one for a unique source. Many-to-many creates a junction table with a composite primary key.
 - Use each table's rows icon to add or edit data. Populate referenced keys first. CSV files need a header with exact column names, at most 1,000 rows and at most 2 MB. Omit auto-generated columns. MySQL checks constraints for the entire batch. Enter serialized JSON in JSON fields. Synthetic inserts can be rejected when the available keys or unique values cannot accommodate five rows.
 - Drag tables, fit or rearrange the diagram, export MySQL DDL, and refresh to see persisted changes. Deleting a referenced table requires removing its incoming references in the referencing table editor first.
-- Ask questions even with empty tables. Search, sort, paginate, or export returned rows. Chart options depend on the data. Try two columns with a distinct category and a numeric total. History and saved queries reopen in the original database.
+- Ask questions even with empty tables. Search, sort, paginate, or export returned rows. Chart options depend on the data. Try two columns with a distinct category and a numeric total. Use **Earlier chats** inside the workspace to search previous questions for that database. Saved queries reopen in their original database.
 - The administrator can filter accounts, deactivate or reactivate regular users, check generation metrics, disable demos and reseed synthetic data. Reseeding refreshes date-relative examples.
 
 ## Verify and evaluate
@@ -121,7 +123,7 @@ npm run test:ui
 npm run evaluate
 ```
 
-The unit suite covers schema rules, synthetic foreign keys, SQL policy, retrieval paths, clarification and bounded correction. Live tests use temporary accounts on the configured local stack and clean up their schemas. They generate real model requests that count toward aggregate metrics. Run them on a development instance. Playwright saves screenshots in `.local` or `.impeccable/review` depending on the test. Chrome needs to be installed for its `chrome` channel.
+The unit suite covers schema rules, synthetic foreign keys, SQL policy, retrieval paths, clarification, record references, preview limits and bounded correction. Live tests use temporary accounts on the configured local stack and clean up their schemas. They generate real model requests that count toward aggregate metrics. Run them on a development instance. Playwright saves screenshots in `.local` or `.impeccable/review` depending on the test. Chrome needs to be installed for its `chrome` channel.
 
 The evaluation script uses the six questions and reference queries in `evaluation/benchmark.json`. It calls the actual model four ways per question and executes validated SQL with demo-specific readers. The admin page picks up `evaluation/results.json` after a complete run. Refresh the admin view after running it. See [evaluation notes](evaluation.md).
 

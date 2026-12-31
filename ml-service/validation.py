@@ -131,6 +131,13 @@ def inspect_sql(sql, tables):
 
     canonical = render(tree)
     parse(canonical)
+    # Direct columns only. An alias on an aggregate never identifies a record.
+    projections = []
+    if not tree.args.get("with") and len(qualified.selects) == len(tree.selects):
+        for index, item in enumerate(qualified.selects):
+            col = item.unalias()
+            if isinstance(col, exp.Column) and aliases.get(col.table):
+                projections.append(dict(index=index, table=aliases[col.table], column=col.name))
     joins = [render(n) for n in tree.find_all(exp.Join)]
     filters = [render(n) for n in tree.find_all(exp.Where, exp.Having)]
     aggs = list(dict.fromkeys(render(n) for n in tree.find_all(exp.AggFunc)))
@@ -152,6 +159,7 @@ def inspect_sql(sql, tables):
         sql=tree.sql(dialect="mysql", pretty=True, comments=False),
         tables=sorted(used),
         columns=sorted(columns),
+        projections=projections,
         joins=joins,
         filters=filters,
         aggregations=aggs,

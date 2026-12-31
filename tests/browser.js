@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { env, db, Account, User, pool, Schema } from "../backend/src/db.js";
 import { drop, locked } from "../backend/src/storage.js";
+import { demos } from "../datasets/demos.js";
 mkdirSync(".local", { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 970 } });
@@ -49,6 +50,10 @@ try {
   await page.getByText("7 tables").first().waitFor();
   await shot("dashboard");
   await page.locator(".dbcard").first().click();
+  await click("Back");
+  await page.waitForURL("**/home");
+  await page.locator(".dbcard").first().click();
+  await click("Tables");
   await page.locator(".explorer details").nth(6).waitFor();
   await page.locator(".explorer .table-group button").first().click();
   await page.locator(".modal tbody tr").first().waitFor();
@@ -57,6 +62,62 @@ try {
   await page.locator("html.dark").waitFor();
   await shot("dark");
   await page.locator('[title="Toggle color mode"]').click();
+  await page.locator('[title="Demo Databases"]').click();
+  await page
+    .locator(".dbcard")
+    .filter({ hasText: "E-Commerce" })
+    .first()
+    .click();
+  async function askAndRun(question, index) {
+    await page.locator("#question").fill(question);
+    await page.locator("#question").press("Enter");
+    const reply = page.locator(".exchange").nth(index);
+    const run = reply.getByRole("button", { name: "Run in chat" });
+    await run.waitFor({ timeout: 130000 });
+    await run.click();
+    await reply.locator(".chat-preview td").first().waitFor();
+    return reply.locator(".chat-preview td").allTextContents();
+  }
+  const first = await askAndRun(
+    "which customer have highest number of orders",
+    0,
+  );
+  await page.reload();
+  await page.locator(".chat-preview td").first().waitFor();
+  const second = await askAndRun("how much does that customer paid to us?", 1);
+  const customer = first.find((value) => /[a-z]/i.test(value));
+  assert(
+    customer && second.includes(customer),
+    JSON.stringify({ first, second }),
+  );
+  const shop = Object.fromEntries(
+    demos.find((d) => d.slug === "shop").tables.map((t) => [t.name, t.rows]),
+  );
+  const id = shop.Customers.find((c) => c.name === customer).id;
+  const orders = shop.Orders.filter((o) => o.customer_id === id);
+  assert.equal(orders.length, 5);
+  assert(first.includes(String(orders.length)));
+  const paid = shop.Payments.filter((p) =>
+    orders.some((o) => o.id === p.order_id),
+  ).reduce((sum, p) => sum + p.amount, 0);
+  assert(second.includes(paid.toFixed(2)));
+  await shot("customer-chat");
+  await click("Back");
+  await page.waitForURL("**/play");
+  await page.locator('[title="Demo Databases"]').click();
+  await page
+    .locator(".dbcard")
+    .filter({ hasText: "Healthcare Management" })
+    .first()
+    .click();
+  await page.locator("#question").fill("Who is the better doctor?");
+  await click("Send");
+  await page
+    .locator(".chat-answer")
+    .getByText(/Which measure/)
+    .waitFor();
+  assert.equal(await page.locator(".chat-sql").count(), 0);
+  await askAndRun("By the number of appointments.", 1);
   await page.locator('[title="Overview"]').click();
   await click("New database");
   await page.fill("input[name=name]", "Reading Room");
@@ -116,19 +177,48 @@ try {
     .first()
     .waitFor();
   await click("Close");
-  await click("Generated SQL");
+  await click("Back to workspace");
   await page.locator(".monaco-editor").first().waitFor();
   await page
     .getByLabel("Your question", { exact: true })
     .fill("List all author names from Authors.");
-  await click("Generate SQL");
-  await page.getByText("Schema validated").first().waitFor({ timeout: 130000 });
+  await click("Send");
+  await page
+    .getByRole("button", { name: "Validated", exact: true })
+    .waitFor({ timeout: 130000 });
   await shot("playground");
   await click("Save");
   await page.getByText("Saved", { exact: true }).first().waitFor();
   await click("Run query");
   await page.locator(".results tbody tr").nth(4).waitFor();
   await shot("results");
+  await page.reload();
+  await page.locator(".chat-preview tbody tr").nth(2).waitFor();
+  await page
+    .locator(".chat-log")
+    .getByText("List all author names from Authors.")
+    .waitFor();
+  await page
+    .locator("#question")
+    .fill("Now show only the first two alphabetically.");
+  await click("Send");
+  await page
+    .locator(".exchange")
+    .nth(1)
+    .getByText("View SQL")
+    .waitFor({ timeout: 130000 });
+  assert.equal(await page.locator("#question").inputValue(), "");
+  await click("Run query");
+  await page.locator(".results tbody tr").nth(1).waitFor();
+  assert.equal(await page.locator(".results tbody tr").count(), 2);
+  await click("New conversation");
+  await page.locator(".exchange").first().waitFor({ state: "detached" });
+  await page.reload();
+  await page.locator("#question").waitFor();
+  assert.equal(await page.locator(".exchange").count(), 0);
+  await click("Earlier chats");
+  await page.locator(".exchange").nth(1).waitFor();
+  await click("Back to chat");
   await page.locator('[title="Saved Queries"]').click();
   await page.getByText("List all author names from Authors.").click();
   await page.getByLabel("Your question", { exact: true }).waitFor();

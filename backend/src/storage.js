@@ -130,7 +130,47 @@ export async function replace(c, schema, input, seed = false) {
       console.error("Retired database cleanup required", old, e.code),
     );
 }
-export async function execute(physical, sql) {
+async function resultKeys(c, { tables, projections }, row) {
+  const keys = [];
+  for (const table of tables) {
+    const pk = table.columns.filter((col) => col.pk);
+    if (pk.length !== 1 || !/INT$/.test(pk[0].type)) continue;
+    const tableColumns = projections.filter((p) => p.table === table.name);
+    const ids = tableColumns.filter((p) => p.column === pk[0].name);
+    if (ids.length > 1) continue;
+    let value;
+    if (ids.length) value = row[ids[0].index];
+    else {
+      const names = tableColumns.filter(
+        (p) => p.column.toLowerCase() === "name",
+      );
+      if (names.length !== 1) continue;
+      const name = row[names[0].index];
+      if (typeof name !== "string" || name.length > 255) continue;
+      // Resolve a displayed name only when unique in this same read-only snapshot.
+      const [matches] = await c.execute(
+        "SELECT " +
+          quote(pk[0].name) +
+          " FROM " +
+          quote(table.name) +
+          " WHERE " +
+          quote(names[0].column) +
+          " = ? LIMIT 2",
+        [name],
+      );
+      if (matches.length === 1) value = matches[0][0];
+    }
+    if (/^\d{1,20}$/.test(String(value)))
+      keys.push({
+        table: table.name,
+        column: pk[0].name,
+        value: String(value),
+      });
+  }
+  return keys;
+}
+
+export async function execute(physical, sql, context = null) {
   const ms = Math.max(100, Math.min(10000, +env.QUERY_TIMEOUT_MS || 3000));
   const max = Math.max(1, Math.min(2000, Math.floor(+env.MAX_ROWS || 500)));
   const c = await mysql.createConnection({
@@ -152,7 +192,10 @@ export async function execute(physical, sql) {
       sql: "SELECT * FROM (" + sql + ") AS tq_result LIMIT " + (max + 1),
       timeout: ms + 1000,
     });
+    const keys =
+      context && rows.length === 1 ? await resultKeys(c, context, rows[0]) : [];
     return {
+      keys,
       columns: fields.map((f) => f.name),
       rows: rows.slice(0, max),
       truncated: rows.length > max,

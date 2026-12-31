@@ -11,13 +11,13 @@ import {
 } from "react-router-dom";
 import {
   Database,
-  History,
   Bookmark,
   Shield,
   UserRound,
   Search,
   Plus,
   ArrowRight,
+  ArrowLeft,
   Trash2,
   Eye,
   EyeOff,
@@ -118,7 +118,12 @@ function Account({ mode }) {
         {!settings && (
           <div className="row between">
             <Brand />
-            <Theme />
+            <div className="row">
+              <Link className="back-link" to="/">
+                <ArrowLeft /> Back home
+              </Link>
+              <Theme />
+            </div>
           </div>
         )}
         <form
@@ -285,16 +290,14 @@ function Create() {
     </>
   );
 }
-function LibraryView({ kind, brief = false }) {
+function LibraryView({ brief = false }) {
   const { items } = useApp(),
     [rev, set] = useState(0),
-    [data, error] = useLoad("/query/" + kind, rev),
+    [data, error] = useLoad("/query/saved", rev),
     [term, search] = useState(""),
     [id, filter] = useState(""),
-    [notice, note] = useState(""),
     [problem, fail] = useState("");
-  const Icon = kind === "saved" ? Bookmark : History,
-    Heading = brief ? "h2" : "h1";
+  const Heading = brief ? "h2" : "h1";
   const rows = (data || [])
     .filter(
       (r) =>
@@ -302,15 +305,11 @@ function LibraryView({ kind, brief = false }) {
         (r.question + " " + r.sql).toLowerCase().includes(term.toLowerCase()),
     )
     .slice(0, brief ? 3 : undefined);
-  async function action(r, save) {
-    note("");
+  async function action(r) {
     fail("");
     try {
-      if (save) {
-        await api.post("/query/save", r);
-        note("Query saved");
-      } else if (confirm("Delete this entry?")) {
-        await api.delete("/query/" + kind + "/" + r.id);
+      if (confirm("Delete this entry?")) {
+        await api.delete("/query/saved/" + r.id);
         set(rev + 1);
       }
     } catch (e) {
@@ -321,11 +320,11 @@ function LibraryView({ kind, brief = false }) {
     <section className={brief ? "library" : "library archive"}>
       <div className="row between wrap mb-4">
         <Heading>
-          {brief && <Icon />}
-          {kind === "history" ? "Query history" : "Saved queries"}
+          {brief && <Bookmark />}
+          Saved queries
         </Heading>
         {brief ? (
-          <Link to={"/" + kind}>
+          <Link to="/saved">
             View all <ArrowRight />
           </Link>
         ) : (
@@ -359,31 +358,16 @@ function LibraryView({ kind, brief = false }) {
       </div>
       <Message error={error} retry={() => set(rev + 1)} />
       <Message error={problem} />
-      {notice && (
-        <p className="success" role="status">
-          {notice}
-        </p>
-      )}
       {!error && !data && <Loading />}
       <div className="entries">
         {data && !rows.length && (
           <Empty
-            icon={brief ? null : Icon}
-            title={
-              term || id
-                ? "No matching queries"
-                : kind === "saved"
-                  ? "No saved queries"
-                  : "No queries yet"
-            }
+            icon={brief ? null : Bookmark}
+            title={term || id ? "No matching queries" : "No saved queries"}
           >
-            {term || id ? (
-              "Try another search or database."
-            ) : kind === "saved" ? (
-              "Use Save in the SQL editor to keep a query here."
-            ) : (
-              <Link to="/play">Open the playground to get started.</Link>
-            )}
+            {term || id
+              ? "Try another search or database."
+              : "Use Save in the SQL editor to keep a query here."}
           </Empty>
         )}
         {rows.map((r) => (
@@ -404,21 +388,7 @@ function LibraryView({ kind, brief = false }) {
             </Link>
             {!brief && (
               <div className="row">
-                {r.sql && (
-                  <>
-                    <Copy value={r.sql} />
-                    {kind === "history" && (
-                      <button
-                        className="icon"
-                        aria-label="Save query"
-                        title="Save query"
-                        onClick={() => action(r, true)}
-                      >
-                        <Bookmark />
-                      </button>
-                    )}
-                  </>
-                )}
+                {r.sql && <Copy value={r.sql} />}
                 <button
                   className="icon"
                   aria-label="Delete"
@@ -563,10 +533,7 @@ function Dashboard({ view }) {
           <Cards items={recent.length ? recent : demo.slice(0, 3)} />
         </section>
       </div>
-      <div className="pair">
-        <LibraryView kind="history" brief />
-        <LibraryView kind="saved" brief />
-      </div>
+      <LibraryView brief />
       <section>
         <div className="row between mb-4">
           <h2>My databases</h2>
@@ -704,13 +671,8 @@ function App() {
           ))}
           <Route path="/settings" element={<Account mode="settings" />} />
           <Route path="/db/:id" element={<Workspace />} />
-          {["history", "saved"].map((k) => (
-            <Route
-              key={k}
-              path={"/" + k}
-              element={<LibraryView key={k} kind={k} />}
-            />
-          ))}
+          <Route path="/saved" element={<LibraryView />} />
+          <Route path="/history" element={<Navigate to="/play" replace />} />
           <Route
             path="/admin"
             element={

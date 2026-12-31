@@ -20,6 +20,7 @@ import {
   normalizeValue,
 } from "./storage.js";
 import { randomInt } from "node:crypto";
+import { conversation, memorySummary, transcript } from "./memory.js";
 const router = Router();
 router.get("/", async (req, res) => res.json(await catalog(req.user)));
 router.get("/demo", async (req, res) => res.json(await catalog()));
@@ -42,7 +43,10 @@ router.get("/:id", async (req, res) => {
     schemaId: id,
     updatedAt: new Date(),
   });
+  const { turns, memoryKey } = await conversation(req.user.id, id, revision);
   res.json({
+    messages: await transcript(req.user.id, id, memoryKey),
+    memory: memorySummary(turns),
     id,
     name,
     domain,
